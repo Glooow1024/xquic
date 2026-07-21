@@ -127,8 +127,12 @@ xqc_packet_parse_single(xqc_connection_t *c, xqc_packet_in_t *packet_in)
     xqc_int_t ret = XQC_ERROR;
 
     if (XQC_BUFF_LEFT_SIZE(pos, packet_in->last) == 0) {
+        // TEST-PKT LOSS >>>
+        // xqc_log(c->log, XQC_LOG_ERROR,
+        //         "|xqc_packet_parse_short_header error:%d|", ret);
         xqc_log(c->log, XQC_LOG_ERROR,
-                "|xqc_packet_parse_short_header error:%d|", ret);
+                "|RECV_PKT|PARSE_FAIL|reason:empty|size:%uz|", packet_in->buf_size);
+        // TEST-PKT LOSS 
         return -XQC_EILLPKT;
     }
 
@@ -136,8 +140,12 @@ xqc_packet_parse_single(xqc_connection_t *c, xqc_packet_in_t *packet_in)
     if (XQC_PACKET_IS_SHORT_HEADER(pos)) {
         ret = xqc_packet_parse_short_header(c, packet_in);
         if (ret != XQC_OK) {
+            // TEST-PKT LOSS >>>
+            // xqc_log(c->log, XQC_LOG_ERROR,
+            //         "|xqc_packet_parse_short_header error:%d|", ret);
             xqc_log(c->log, XQC_LOG_ERROR,
-                    "|xqc_packet_parse_short_header error:%d|", ret);
+                    "|RECV_PKT|PARSE_FAIL|reason:short_header_err:%d|size:%uz|", ret, packet_in->buf_size);
+            // TEST-PKT LOSS <<<
             return ret;
         }
 
@@ -180,14 +188,23 @@ xqc_packet_parse_single(xqc_connection_t *c, xqc_packet_in_t *packet_in)
         /* parse packet */
         ret = xqc_packet_parse_long_header(c, packet_in);
         if (XQC_OK != ret) {
+            // TEST-PKT LOSS >>>
+            // xqc_log(c->log, XQC_LOG_ERROR,
+            //         "|xqc_packet_parse_long_header error:%d|", ret);
             xqc_log(c->log, XQC_LOG_ERROR,
-                    "|xqc_packet_parse_long_header error:%d|", ret);
+                    "|RECV_PKT|PARSE_FAIL|reason:long_header_err:%d|size:%uz|", ret, packet_in->buf_size);
+            // TEST-PKT LOSS <<<
             return ret;
         }
 
     } else {
-        xqc_log(c->log, XQC_LOG_INFO, "unknown packet type, first byte[%d], "
-                "skip all buf, skip length: %d", pos[0], packet_in->last - packet_in->pos);
+        // TEST-PKT LOSS >>>
+        // xqc_log(c->log, XQC_LOG_INFO, "unknown packet type, first byte[%d], "
+        //         "skip all buf, skip length: %d", pos[0], packet_in->last - packet_in->pos);
+        xqc_log(c->log, XQC_LOG_ERROR,
+                "|RECV_PKT|PARSE_FAIL|reason:unknown_type|first_byte:%ud|size:%uz|",
+                pos[0], packet_in->buf_size);
+        // TEST-PKT LOSS <<<
         return -XQC_EIGNORE_PKT;
     }
 
@@ -209,6 +226,11 @@ xqc_packet_decrypt_single(xqc_connection_t *c, xqc_packet_in_t *packet_in)
     ret = xqc_packet_decrypt(c, packet_in);
     if (ret == XQC_OK) {
         /* process frames */
+        xqc_log(c->log, XQC_LOG_ERROR,
+                "|RECV_PKT|OK|pkt_num:%ui|pkt_type:%s|size:%uz|",
+                packet_in->pi_pkt.pkt_num,
+                xqc_pkt_type_2_str(packet_in->pi_pkt.pkt_type),
+                packet_in->buf_size);
         xqc_log(c->log, XQC_LOG_DEBUG, "|pkt_type:%s|pkt_num:%ui|",
                 xqc_pkt_type_2_str(packet_in->pi_pkt.pkt_type), packet_in->pi_pkt.pkt_num);
         ret = xqc_process_frames(c, packet_in);
@@ -223,6 +245,12 @@ xqc_packet_decrypt_single(xqc_connection_t *c, xqc_packet_in_t *packet_in)
             ret = -XQC_EIGNORE_PKT;
 
         } else {
+            xqc_log(c->log, XQC_LOG_ERROR,
+                    "|RECV_PKT|DECRYPT_FAIL|pkt_num:%ui|pkt_type:%s|err:%d|size:%uz|dropped:%ud|",
+                    packet_in->pi_pkt.pkt_num,
+                    xqc_pkt_type_2_str(packet_in->pi_pkt.pkt_type), ret,
+                    packet_in->buf_size,
+                    c->packet_dropped_count + 1);
             xqc_log_event(c->log, TRA_PACKET_DROPPED, "decrypt data error", ret, 
                 xqc_pkt_type_2_str(packet_in->pi_pkt.pkt_type), packet_in->pi_pkt.pkt_num);
             c->packet_dropped_count ++;

@@ -1109,6 +1109,11 @@ xqc_engine_packet_process(xqc_engine_t *engine,
 
     xqc_cid_init_zero(&dcid);
     xqc_cid_init_zero(&scid);
+    // TEST-PKT LOSS >>>
+    /* UDP 数据报入口日志：每个到达 XQUIC 的 UDP 包都在此记录 */
+    xqc_log(engine->log, XQC_LOG_ERROR,
+            "|RECV_UDP|size:%uz|", packet_in_size);
+    // TEST-PKT LOSS <<<
 
     /* reverse packet's dcid/scid to endpoint's scid/dcid */
     ret = xqc_packet_parse_cid(&scid, &dcid, engine->config->cid_len,

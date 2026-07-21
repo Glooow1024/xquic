@@ -19,6 +19,10 @@
 
 #define XQC_PMTUD_START_DELAY               5000
 
+// TEST-PKT LOSS >>>
+/* 定时打印传输统计的间隔（微秒），默认 1 秒 */
+#define XQC_DATA_RETRANS_STATS_INTERVAL     (5000000)
+// TEST-PKT LOSS <<<
 typedef enum xqc_timer_level {
     XQC_PATH_LEVEL_TIMER,
     XQC_CONN_LEVEL_TIMER,
@@ -47,6 +51,8 @@ typedef enum xqc_timer_type {
     XQC_TIMER_KEY_UPDATE,
     XQC_TIMER_PMTUD_PROBING,
     XQC_TIMER_QUEUE_FIN,
+    
+    XQC_TIMER_DATA_RETRANS,
 
     XQC_TIMER_N,
 

@@ -638,6 +638,11 @@ xqc_conn_init_timer_manager(xqc_connection_t *conn)
 
     xqc_timer_set(timer_manager, XQC_TIMER_CONN_IDLE, now, xqc_conn_get_idle_timeout(conn) * 1000);
 
+    // TEST-PKT LOSS >>>
+    /* 启动定时统计打印 */
+    xqc_timer_set(timer_manager, XQC_TIMER_DATA_RETRANS, now, XQC_DATA_RETRANS_STATS_INTERVAL);
+    // TEST-PKT LOSS <<<
+
     if (conn->conn_settings.ping_on
         && conn->conn_type == XQC_CONN_TYPE_CLIENT)
     {
@@ -1969,6 +1974,15 @@ xqc_send_burst(xqc_connection_t *conn, xqc_path_ctx_t *path, struct iovec *iov, 
         }
     }
 
+    // TEST-PKT LOSS >>>
+    /* UDP 数据报发送日志：记录每个实际发出的 UDP 包大小 */
+    if (sent_cnt > 0) {
+        for (int i = 0; i < sent_cnt; i++) {
+            xqc_log(conn->log, XQC_LOG_ERROR,
+                    "|SEND_UDP|size:%uz|", iov[i].iov_len);
+        }
+    }
+    // TEST-PKT LOSS <<<
     return sent_cnt;
 }
 

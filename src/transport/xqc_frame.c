@@ -460,11 +460,10 @@ xqc_process_stream_frame(xqc_connection_t *conn, xqc_packet_in_t *packet_in)
     }
 
     stream_type = xqc_get_stream_type(stream_id);
-
-    xqc_log(conn->log, XQC_LOG_DEBUG, "|offset:%ui|data_length:%ud|fin:%ud|stream_id:%ui|path:%ui|",
-            stream_frame->data_offset, stream_frame->data_length, stream_frame->fin, stream_id, packet_in->pi_path_id);
-
-
+    // TEST-PKT LOSS >>>
+    // xqc_log(conn->log, XQC_LOG_DEBUG, "|offset:%ui|data_length:%ud|fin:%ud|stream_id:%ui|path:%ui|",
+    //        stream_frame->data_offset, stream_frame->data_length, stream_frame->fin, stream_id, packet_in->pi_path_id);
+    // TEST-PKT LOSS <<<
     stream = xqc_find_stream_by_id(stream_id, conn->streams_hash);
     if (!stream) {
         if ((conn->conn_type == XQC_CONN_TYPE_SERVER && (stream_type == XQC_CLI_BID || stream_type == XQC_CLI_UNI))
@@ -572,6 +571,12 @@ xqc_process_stream_frame(xqc_connection_t *conn, xqc_packet_in_t *packet_in)
 
     ret = xqc_insert_stream_frame(conn, stream, stream_frame);
     if (ret == -XQC_EDUP_FRAME) {
+        // TEST-PKT LOSS >>>
+        xqc_log(conn->log, XQC_LOG_ERROR,
+                "|RECV_STREAM|dup|stream_id:%ui|offset:%ui|length:%ud|fin:%ud|path:%ui|merged_end:%ui|",
+                stream_id, stream_frame->data_offset, stream_frame->data_length,
+                stream_frame->fin, packet_in->pi_path_id, stream->stream_data_in.merged_offset_end);
+        // TEST-PKT LOSS <<<
         ret = XQC_OK;
         goto free;
 
@@ -579,6 +584,13 @@ xqc_process_stream_frame(xqc_connection_t *conn, xqc_packet_in_t *packet_in)
         xqc_log(conn->log, XQC_LOG_ERROR, "|xqc_insert_stream_frame error|stream_id:%ui|", stream_id);
         goto error;
     }
+
+    // TEST-PKT LOSS >>>
+    xqc_log(conn->log, XQC_LOG_ERROR,
+            "|RECV_STREAM|stream_id:%ui|offset:%ui|length:%ud|fin:%ud|path:%ui|merged_end:%ui|",
+            stream_id, stream_frame->data_offset, stream_frame->data_length,
+            stream_frame->fin, packet_in->pi_path_id, stream->stream_data_in.merged_offset_end);
+    // TEST-PKT LOSS <<<
 
     /* receiver flow control */
     if (stream->stream_max_recv_offset < stream_frame->data_offset + stream_frame->data_length) {

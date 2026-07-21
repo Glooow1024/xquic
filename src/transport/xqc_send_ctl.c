@@ -630,6 +630,16 @@ xqc_send_ctl_on_packet_sent(xqc_send_ctl_t *send_ctl, xqc_pn_ctl_t *pn_ctl, xqc_
     xqc_sample_on_sent(packet_out, send_ctl, now);
 
     xqc_packet_number_t orig_pktnum = packet_out->po_origin ? packet_out->po_origin->po_pkt.pkt_num : 0;
+    // TEST-PKT LOSS >>>
+    /* QUIC 包级发送日志：区分新发/重传/TLP */
+    char pkt_role[8] = "NEW";
+    if (packet_out->po_flag & XQC_POF_LOST) { strcpy(pkt_role, "RETRANS"); }
+    else if (packet_out->po_flag & XQC_POF_TLP) { strcpy(pkt_role, "TLP"); }
+    xqc_log(send_ctl->ctl_conn->log, XQC_LOG_ERROR,
+            "|SEND_PKT|%s|pkt_num:%ui|origin:%ui|size:%ud|frame:%s|",
+            pkt_role, packet_out->po_pkt.pkt_num, orig_pktnum, packet_out->po_used_size,
+            xqc_frame_type_2_str(send_ctl->ctl_conn->engine, packet_out->po_frame_types));
+    // TEST-PKT LOSS <<<
     xqc_log(send_ctl->ctl_conn->log, XQC_LOG_DEBUG,
             "|conn:%p|path:%ui|pkt_num:%ui|origin_pktnum:%ui|size:%ud|enc_size:%ud|pkt_type:%s|frame:%s|conn_state:%s|po_in_flight:%d|"
             "|retrans:%d|",

@@ -28,7 +28,10 @@ static const char * const timer_type_2_str[XQC_TIMER_N] = {
     [XQC_TIMER_LINGER_CLOSE]    = "LINGER_CLOSE",
     [XQC_TIMER_KEY_UPDATE]      = "KEY_UPDATE",
     [XQC_TIMER_PMTUD_PROBING]   = "PMTUD_PROBING",
-    [XQC_TIMER_QUEUE_FIN]       = "CONN_QUEUE_FINISH"
+    [XQC_TIMER_QUEUE_FIN]       = "CONN_QUEUE_FINISH",
+    // TEST-PKT LOSS >>>
+    [XQC_TIMER_DATA_RETRANS]    = "DATA_RETRANS",
+    // TEST-PKT LOSS <<<
 };
 
 const char *
@@ -355,6 +358,48 @@ xqc_timer_pmtud_probing_timeout(xqc_timer_type_t type, xqc_usec_t now, void *use
     conn->conn_flag |= XQC_CONN_FLAG_PMTUD_PROBING;
 }
 
+// TEST-PKT LOSS >>>
+void
+xqc_timer_data_retrans_timeout(xqc_timer_type_t type, xqc_usec_t now, void *user_data)
+{
+    xqc_connection_t *conn = (xqc_connection_t *)user_data;
+
+    /* 直接遍历路径累加计数器，避免调用 xqc_conn_get_stats_internal
+     * 触发大量不必要的 snprintf（conn_info/extern_conn_info/paths_info 等） */
+    uint32_t app_data_send = 0, app_data_retrans = 0;
+    uint32_t send_count = 0, lost_pkts = 0, tlp_count = 0;
+    xqc_usec_t srtt = 0;
+
+    xqc_list_head_t *pos, *next;
+    xqc_path_ctx_t *path;
+    xqc_list_for_each_safe(pos, next, &conn->conn_paths_list) {
+        path = xqc_list_entry(pos, xqc_path_ctx_t, path_list);
+        if (path == NULL || path->path_send_ctl == NULL) {
+            continue;
+        }
+        xqc_send_ctl_t *ctl = path->path_send_ctl;
+        app_data_send   += ctl->ctl_app_data_send_count;
+        app_data_retrans += ctl->ctl_app_data_retrans_send_count;
+        send_count      += ctl->ctl_send_count;
+        lost_pkts       += ctl->ctl_lost_pkts_number;
+        tlp_count       += ctl->ctl_tlp_count;
+    }
+
+    /* srtt 取主路 */
+    if (conn->conn_initial_path && conn->conn_initial_path->path_send_ctl) {
+        srtt = conn->conn_initial_path->path_send_ctl->ctl_srtt;
+    }
+
+    xqc_log(conn->log, XQC_LOG_INFO,
+            "|app_data_send:%ud|app_data_retrans:%ud|send:%ud|lost_pkts:%ud|tlp:%ud|srtt:%ui|",
+            app_data_send, app_data_retrans,
+            send_count, lost_pkts, tlp_count, srtt);
+
+    /* 重新设定定时器，实现周期触发 */
+    xqc_timer_set(&conn->conn_timer_manager, XQC_TIMER_DATA_RETRANS, now,
+                  XQC_DATA_RETRANS_STATS_INTERVAL);
+}
+// TEST-PKT LOSS <<<
 
 /* timer callbacks end */
 
@@ -424,6 +469,9 @@ xqc_timer_init(xqc_timer_manager_t *manager, xqc_log_t *log, void *user_data)
             timer->user_data = user_data;
         } else if (type == XQC_TIMER_QUEUE_FIN) {
             timer->timeout_cb = xqc_timer_fec_conn_queue_rpr_timeout;
+            timer->user_data = user_data;
+        } else if (type == XQC_TIMER_DATA_RETRANS) {
+            timer->timeout_cb = xqc_timer_data_retrans_timeout;
             timer->user_data = user_data;
         }
     }

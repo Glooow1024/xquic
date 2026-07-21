@@ -851,6 +851,12 @@ xqc_write_reset_stream_to_packet(xqc_connection_t *conn, xqc_stream_t *stream,
 
     packet_out->po_used_size += ret;
 
+    // TEST-PKT LOSS >>>
+    xqc_log(conn->log, XQC_LOG_ERROR,
+            "|SEND_RESET_STREAM|stream_id:%ui|err_code:%ui|final_size:%ui|",
+            stream->stream_id, err_code, final_size);
+    // TEST-PKT LOSS <<<
+
     /* new packet with index 0 */
     packet_out->po_stream_frames[0].ps_stream_id = stream->stream_id;
     packet_out->po_stream_frames[0].ps_is_reset = 1;
@@ -923,6 +929,12 @@ xqc_write_stop_sending_to_packet(xqc_connection_t *conn, xqc_stream_t *stream,
     }
 
     packet_out->po_used_size += ret;
+
+    // TEST-PKT LOSS >>>
+    xqc_log(conn->log, XQC_LOG_ERROR,
+            "|SEND_STOP_SENDING|stream_id:%ui|err_code:%ui|",
+            stream->stream_id, err_code);
+    // TEST-PKT LOSS <<<
 
     if (buff_pkt) {
         xqc_conn_buff_1rtt_packet(conn, packet_out);
@@ -1239,6 +1251,11 @@ xqc_write_stream_frame_to_packet(xqc_connection_t *conn,
         xqc_maybe_recycle_packet_out(packet_out, conn);
         return n_written;
     }
+    // TEST-PKT LOSS >>>
+    xqc_log(conn->log, XQC_LOG_ERROR,
+            "|SEND_STREAM|stream_id:%ui|offset:%ui|length:%uz|fin:%ud|",
+            stream->stream_id, stream->stream_send_offset, *send_data_written, fin);
+    // TEST-PKT LOSS <<<
     stream->stream_send_offset += *send_data_written;
     stream->stream_conn->conn_flow_ctl.fc_data_sent += *send_data_written;
     packet_out->po_used_size += n_written;
